@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <property><name>tez.local.mode</name><value>false</value></property>
+  <property><name>tez.lib.uris</name><value>hdfs://namenode:8020/apps/tez/tez-0.10.4.tar.gz#tez</value></property>
+  <property><name>tez.lib.uris.classpath</name><value>./tez/*:./tez/lib/*</value></property>
+  <property><name>tez.use.cluster.hadoop-libs</name><value>true</value></property>
+  <property><name>tez.am.resource.memory.mb</name><value>1024</value></property>
+  <property><name>tez.am.resource.cpu.vcores</name><value>1</value></property>
+</configuration>

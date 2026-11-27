@@ -1,0 +1,143 @@
+name: cs4411
+
+x-cluster: &cluster
+  image: cs4411/hadoop-hive:4.0.1
+  pull_policy: never
+  init: true
+  entrypoint: ["/bin/bash"]
+  environment:
+    HADOOP_HEAPSIZE_MAX: "512"
+
+x-worker: &worker
+  <<: *cluster
+  command: ["/opt/project/start-worker.sh"]
+  cpus: 2.0
+  mem_limit: 3g
+  environment:
+    HADOOP_HEAPSIZE_MAX: "384"
+  depends_on:
+    namenode:
+      condition: service_healthy
+    resourcemanager:
+      condition: service_healthy
+
+services:
+  namenode:
+    <<: *cluster
+    build: .
+    hostname: namenode
+    command: ["/opt/project/start-namenode.sh"]
+    volumes:
+      - nn_data:/data/namenode
+    ports:
+      - "127.0.0.1:9870:9870"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "true > /dev/tcp/namenode/8020"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
+
+  resourcemanager:
+    <<: *cluster
+    hostname: resourcemanager
+    command: ["-c", "exec yarn resourcemanager"]
+    ports:
+      - "127.0.0.1:8088:8088"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "true > /dev/tcp/resourcemanager/8032"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
+
+  worker1:
+    <<: *worker
+    hostname: worker1
+    volumes:
+      - dn1_data:/data/datanode
+
+  worker2:
+    <<: *worker
+    hostname: worker2
+    volumes:
+      - dn2_data:/data/datanode
+
+  worker3:
+    <<: *worker
+    hostname: worker3
+    volumes:
+      - dn3_data:/data/datanode
+
+  hdfs-init:
+    <<: *cluster
+    command: ["/opt/project/init-hdfs.sh"]
+    depends_on:
+      worker1:
+        condition: service_started
+      worker2:
+        condition: service_started
+      worker3:
+        condition: service_started
+
+  postgres:
+    image: postgres:16
+    hostname: postgres
+    environment:
+      POSTGRES_DB: metastore
+      POSTGRES_USER: hive
+      POSTGRES_PASSWORD: hive_lab_only
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hive -d metastore"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  metastore:
+    <<: *cluster
+    hostname: metastore
+    command: ["/opt/project/start-metastore.sh"]
+    environment:
+      HADOOP_HEAPSIZE_MAX: "768"
+      HADOOP_HEAPSIZE: "768"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      hdfs-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "bash", "-c", "true > /dev/tcp/127.0.0.1/9083"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
+
+  hiveserver2:
+    <<: *cluster
+    hostname: hiveserver2
+    command: ["-c", "exec hive --service hiveserver2"]
+    environment:
+      HADOOP_HEAPSIZE_MAX: "1024"
+      HADOOP_HEAPSIZE: "1024"
+      HADOOP_CLASSPATH: "/opt/tez/*:/opt/tez/lib/*"
+    depends_on:
+      metastore:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:10000:10000"
+      - "127.0.0.1:10002:10002"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "true > /dev/tcp/127.0.0.1/10000"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 15s
+
+volumes:
+  nn_data:
+  dn1_data:
+  dn2_data:
+  dn3_data:
+  pg_data:

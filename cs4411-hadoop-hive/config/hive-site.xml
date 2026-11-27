@@ -1,0 +1,35 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <!-- Private Docker-network database; educational credentials only. -->
+  <property><name>javax.jdo.option.ConnectionURL</name><value>jdbc:postgresql://postgres:5432/metastore</value></property>
+  <property><name>javax.jdo.option.ConnectionDriverName</name><value>org.postgresql.Driver</value></property>
+  <property><name>javax.jdo.option.ConnectionUserName</name><value>hive</value></property>
+  <property><name>javax.jdo.option.ConnectionPassword</name><value>hive_lab_only</value></property>
+  <property><name>hive.metastore.schema.verification</name><value>true</value></property>
+  <property><name>datanucleus.schema.autoCreateAll</name><value>false</value></property>
+  <property><name>hive.metastore.uris</name><value>thrift://metastore:9083</value></property>
+  <property><name>hive.metastore.warehouse.dir</name><value>/warehouse/tablespace/managed/hive</value></property>
+  <property><name>hive.metastore.warehouse.external.dir</name><value>/warehouse/tablespace/external/hive</value></property>
+  <property><name>hive.server2.thrift.bind.host</name><value>0.0.0.0</value></property>
+  <property><name>hive.server2.thrift.port</name><value>10000</value></property>
+  <property><name>hive.server2.webui.port</name><value>10002</value></property>
+  <property><name>hive.server2.webui.host</name><value>0.0.0.0</value></property>
+  <property><name>hive.server2.authentication</name><value>NONE</value></property>
+  <property><name>hive.server2.enable.doAs</name><value>false</value></property>
+  <property><name>hive.server2.tez.initialize.default.sessions</name><value>false</value></property>
+  <property><name>hive.execution.engine</name><value>tez</value></property>
+  <property><name>hive.tez.container.size</name><value>1024</value></property>
+  <property><name>hive.tez.java.opts</name><value>-Xmx768m</value></property>
+  <property><name>hive.exec.scratchdir</name><value>/tmp/hive</value></property>
+  <property><name>hive.exec.dynamic.partition</name><value>true</value></property>
+  <property><name>hive.exec.dynamic.partition.mode</name><value>nonstrict</value></property>
+  <property><name>hive.exec.mode.local.auto</name><value>false</value></property>
+  <property><name>hive.query.results.cache.enabled</name><value>false</value></property>
+  <property><name>hive.compute.query.using.stats</name><value>false</value></property>
+  <property><name>hive.fetch.task.conversion</name><value>none</value></property>
+  <property>
+    <name>metastore.metastore.event.db.notification.api.auth</name>
+    <value>false</value>
+  </property>
+</configuration>
+
