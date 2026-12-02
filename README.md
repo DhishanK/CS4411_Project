@@ -18,7 +18,8 @@ cs4411-hadoop-hive/
   docker-compose.yml    Cluster layout: NameNode, ResourceManager, 3 workers,
                         HDFS init, PostgreSQL, Hive Metastore, HiveServer2
   config/               core, hdfs, yarn, mapred, hive and tez site files
-  scripts/              Startup scripts, HDFS initialization, smoke test
+  scripts/              Startup scripts, HDFS initialization, smoke test,
+                        and the data cleaning scripts
   data/                 Sample data and the link to the full data files
   README.md             Detailed cluster setup and troubleshooting guide
 ```
@@ -63,7 +64,7 @@ docker compose exec resourcemanager yarn node -list       # 3 NodeManagers
 docker compose exec -T hiveserver2 beeline -u jdbc:hive2://localhost:10000/default -n hive -f /opt/project/smoke.sql
 ```
 
-Web interfaces: NameNode at http://localhost:9870, ResourceManager at http://localhost:8088, HiveServer2 at http://localhost:10000.
+Web interfaces: NameNode at http://localhost:9870, ResourceManager at http://localhost:8088, and the HiveServer2 web UI at http://localhost:10002. Beeline and other JDBC clients connect to HiveServer2 on port 10000 (`jdbc:hive2://localhost:10000`).
 
 See [cs4411-hadoop-hive/README.md](cs4411-hadoop-hive/README.md) for the full setup guide and troubleshooting.
 
@@ -72,19 +73,54 @@ See [cs4411-hadoop-hive/README.md](cs4411-hadoop-hive/README.md) for the full se
 | Dataset | Source | Coverage | Rows |
 | --- | --- | --- | --- |
 | Bike Share Toronto ridership | [City of Toronto Open Data](https://open.toronto.ca/dataset/bike-share-toronto-ridership-data/) | 2019 to 2024 | 25,859,028 trips after cleaning (5,707,001 in 2023) |
-| Daily weather (Toronto) | [Environment and Climate Change Canada](https://climate.weather.gc.ca/historical_data/search_historic_data_e.html) | 2019 to 2024 | 2,192 days |
+| Daily weather (Toronto, climate station 6158355) | [Environment and Climate Change Canada](https://climate.weather.gc.ca/historical_data/search_historic_data_e.html) | 2019 to 2024 | 2,192 days |
 
-The yearly trip files use different column names, so a Python script renames them to one schema, fixes date formats and removes invalid trips. Each cleaned trip has `trip_id`, `trip_date`, `trip_year`, `trip_month`, `start_station_id`, `end_station_id` and `duration_seconds`.
+### Cleaning the data
 
-[TODO: add the cleaning script and the Hive DDL for `trips_orc` and `weather_orc` to the repository, and list the cleaning rules here.]
+Two Python scripts in `cs4411-hadoop-hive/scripts/` turn the raw downloads into clean CSV files. Download the raw files from the [Google Drive folder](https://drive.google.com/drive/folders/13GaObO52hgaIiVKFx68BxKjR1aMxi451?usp=sharing) and place them like this:
 
-To load the cleaned files, upload them to HDFS and create the base tables in the `bike_share` database:
+```text
+cs4411-hadoop-hive/data/raw/bikeshare/bikeshare-ridership-<year>/   (folder of CSVs, or a single bikeshare-ridership-<year>.csv)
+cs4411-hadoop-hive/data/raw/weather/en_climate_daily_ON_6158355_<year>_P1D.csv
+```
+
+Then run:
 
 ```bash
-docker compose exec namenode hdfs dfs -mkdir -p /data/raw/trips /data/raw/weather
-docker compose exec namenode hdfs dfs -put /path/in/container/trips_2019.csv /data/raw/trips/
-# repeat for each year and for weather_2019_2024.csv
+pip install pandas
+cd cs4411-hadoop-hive
+python scripts/clean_bikeshare.py
+python scripts/clean_weather.py
 ```
+
+**`clean_bikeshare.py`** processes each year from 2019 to 2024 in chunks of 100,000 rows and writes `data/cleaned/bikeshare/trips_<year>.csv`. It:
+
+1. Reads every CSV for the year (some years are split into several files).
+2. Standardizes column names (trims spaces, lowercases, replaces spaces with underscores), since the yearly files name their columns differently.
+3. Keeps only trip ID, trip duration, start and end station IDs, and start time.
+4. Converts trip ID and duration to numbers and parses start times in any of the date formats used across years.
+5. Drops trips with any missing, blank or unreadable value.
+6. Drops trips with a trip ID or duration of zero or less, or that are not whole numbers.
+7. Drops trips whose start time falls outside that file's year.
+8. Adds `trip_date`, `trip_year` and `trip_month` from the start time, and renames the duration column to `duration_seconds`.
+
+The script prints the original, cleaned and removed row counts for each year.
+
+**`clean_weather.py`** combines the six yearly weather files into `data/cleaned/weather/weather_2019_2024.csv`. It keeps the date, maximum, minimum and mean temperature, total rain, snow and precipitation, snow on the ground, and maximum wind gust. It converts the values to numbers (blank values stay empty), sorts by date and removes duplicate dates.
+
+Each cleaned trip has `trip_id`, `trip_date`, `trip_year`, `trip_month`, `start_station_id`, `end_station_id` and `duration_seconds`.
+
+### Loading into HDFS
+
+```bash
+docker compose cp data/cleaned/bikeshare/. namenode:/tmp/trips/
+docker compose cp data/cleaned/weather/. namenode:/tmp/weather/
+docker compose exec namenode hdfs dfs -mkdir -p /data/raw/trips /data/raw/weather
+docker compose exec namenode bash -c "hdfs dfs -put /tmp/trips/*.csv /data/raw/trips/ && hdfs dfs -put /tmp/weather/*.csv /data/raw/weather/"
+docker compose exec namenode hdfs dfs -setrep -w 2 /data/raw
+```
+
+[TODO: add the Hive SQL that creates the `bike_share` database and the `trips_orc` and `weather_orc` tables from these files.]
 
 ## Baseline queries
 
