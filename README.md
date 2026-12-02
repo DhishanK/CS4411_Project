@@ -63,7 +63,7 @@ docker compose exec resourcemanager yarn node -list       # 3 NodeManagers
 docker compose exec -T hiveserver2 beeline -u jdbc:hive2://localhost:10000/default -n hive -f /opt/project/smoke.sql
 ```
 
-Web interfaces: NameNode at http://localhost:9870, ResourceManager at http://localhost:8088, HiveServer2 at http://localhost:10002.
+Web interfaces: NameNode at http://localhost:9870, ResourceManager at http://localhost:8088, HiveServer2 at http://localhost:10000.
 
 See [cs4411-hadoop-hive/README.md](cs4411-hadoop-hive/README.md) for the full setup guide and troubleshooting.
 
