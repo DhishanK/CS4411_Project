@@ -120,7 +120,15 @@ docker compose exec namenode bash -c "hdfs dfs -put /tmp/trips/*.csv /data/raw/t
 docker compose exec namenode hdfs dfs -setrep -w 2 /data/raw
 ```
 
-[TODO: add the Hive SQL that creates the `bike_share` database and the `trips_orc` and `weather_orc` tables from these files.]
+### Creating the Hive tables
+
+`scripts/create_tables.sql` creates the `bike_share` database, reads the cleaned CSVs as staging tables, and builds `weather_orc` and `trips_orc` (ORC with Snappy, `trips_orc` partitioned by month):
+
+```bash
+docker compose exec -T hiveserver2 beeline -u jdbc:hive2://localhost:10000/default -n hive -f /opt/project/create_tables.sql
+```
+
+The last lines of the script check the row counts: 25,859,028 trips in total, 5,707,001 in 2023, and 2,192 weather days. In Beeline, run `USE bike_share;` before the queries and experiments below.
 
 ## Baseline queries
 
